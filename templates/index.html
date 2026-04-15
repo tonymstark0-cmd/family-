@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Family Expense Tracker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #333; }
+
+header {
+background: linear-gradient(135deg, #1a73e8, #0d47a1);
+color: white; padding: 20px 30px;
+display: flex; align-items: center; gap: 14px;
+}
+header h1 { font-size: 1.6rem; }
+header span { font-size: 2rem; }
+
+.container { max-width: 960px; margin: 30px auto; padding: 0 16px; }
+
+.card {
+background: white; border-radius: 12px;
+box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+padding: 24px; margin-bottom: 24px;
+}
+.card h2 { font-size: 1.1rem; margin-bottom: 16px; color: #1a73e8; }
+
+.form-grid {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 12px;
+}
+.form-grid input, .form-grid select {
+padding: 10px 14px; border: 1.5px solid #ddd;
+border-radius: 8px; font-size: 0.95rem; width: 100%;
+transition: border .2s;
+}
+.form-grid input:focus { outline: none; border-color: #1a73e8; }
+.full { grid-column: 1 / -1; }
+
+button {
+background: #1a73e8; color: white;
+border: none; padding: 11px 22px;
+border-radius: 8px; cursor: pointer;
+font-size: 0.95rem; font-weight: 600;
+transition: background .2s;
+}
+button:hover { background: #1558b0; }
+button.danger { background: #e53935; }
+button.danger:hover { background: #b71c1c; }
+button.sm { padding: 6px 12px; font-size: 0.82rem; }
+
+.summary-grid {
+display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr));
+gap: 14px; margin-bottom: 24px;
+}
+.stat { background: white; border-radius: 12px; padding: 18px;
+box-shadow: 0 2px 8px rgba(0,0,0,0.07); text-align: center; }
+.stat .val { font-size: 1.7rem; font-weight: 700; color: #1a73e8; }
+.stat .lbl { font-size: 0.8rem; color: #888; margin-top: 4px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+thead th {
+background: #e8f0fe; color: #1a73e8;
+padding: 10px 12px; text-align: left;
+font-weight: 600; position: sticky; top: 0;
+}
+tbody tr { border-bottom: 1px solid #f0f0f0; }
+tbody tr:hover { background: #f9fbff; }
+td { padding: 10px 12px; }
+.badge {
+display: inline-block; padding: 3px 10px;
+border-radius: 20px; font-size: 0.78rem; font-weight: 600;
+background: #e8f0fe; color: #1a73e8;
+}
+.total-row { background: #e8f0fe; font-weight: 700; }
+.total-row td { padding: 12px; }
+
+#msg { padding: 10px 14px; border-radius: 8px; margin-bottom: 12px;
+display: none; font-weight: 500; }
+.success { background: #e6f4ea; color: #2e7d32; }
+.error { background: #fce8e6; color: #c62828; }
+
+.table-wrap { overflow-x: auto; }
+
+@media (max-width: 600px) {
+.form-grid { grid-template-columns: 1fr; }
+.full { grid-column: 1; }
+}
+</style>
+
+</head>
+<body>
+
+<header>
+  <span>🏠</span>
+  <div>
+    <h1>Family Expense Tracker</h1>
+    <small>Real-time spending monitor</small>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="summary-grid" id="stats"></div>
+
+  <div class="card">
+    <h2>➕ Add New Expense</h2>
+    <div id="msg"></div>
+    <div class="form-grid">
+      <input id="spender" placeholder="Spender Name" />
+      <input id="item" placeholder="Item / Description" />
+      <input id="price" type="number" min="0" step="0.01" placeholder="Price per unit" />
+      <input id="qty" type="number" min="1" value="1" placeholder="Quantity" />
+      <div class="full">
+        <button onclick="addExpense()">💾 Save Expense</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📋 All Expenses</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Date & Time</th><th>Spender</th>
+            <th>Item</th><th>Price</th><th>Qty</th>
+            <th>Total</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+        <tfoot><tr class="total-row" id="grand"></tr></tfoot>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+async function load() {
+  const r = await fetch('/api/expenses');
+  const data = await r.json();
+  const tbody = document.getElementById('rows');
+  const grand = document.getElementById('grand');
+  const stats = document.getElementById('stats');
+
+  tbody.innerHTML = '';
+  let grandTotal = 0;
+  const spenderTotals = {};
+
+  data.forEach(e => {
+    grandTotal += e.total;
+    spenderTotals[e.spender] = (spenderTotals[e.spender] || 0) + e.total;
+    tbody.innerHTML += `
+      <tr>
+        <td>${e.id}</td>
+        <td>${e.date_time}</td>
+        <td><span class="badge">${e.spender}</span></td>
+        <td>${e.item}</td>
+        <td>$${parseFloat(e.price).toFixed(2)}</td>
+        <td>${e.quantity}</td>
+        <td><strong>$${parseFloat(e.total).toFixed(2)}</strong></td>
+        <td><button class="sm danger" onclick="del(${e.id})">🗑</button></td>
+      </tr>`;
+  });
+
+  grand.innerHTML = `<td colspan="6" style="text-align:right">💰 Grand Total:</td>
+    <td><strong>$${grandTotal.toFixed(2)}</strong></td><td></td>`;
+
+  // stats cards
+  const statItems = [
+    { val: data.length, lbl: 'Total Entries' },
+    { val: '$' + grandTotal.toFixed(2), lbl: 'Total Spent' },
+    { val: Object.keys(spenderTotals).length, lbl: 'Family Members' },
+    { val: data.length > 0 ? '$' + (grandTotal / data.length).toFixed(2) : '$0.00', lbl: 'Avg per Entry' }
+  ];
+  stats.innerHTML = statItems.map(s =>
+    `<div class="stat"><div class="val">${s.val}</div><div class="lbl">${s.lbl}</div></div>`
+  ).join('');
+}
+
+function showMsg(txt, type) {
+  const el = document.getElementById('msg');
+  el.textContent = txt; el.className = type;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 3000);
+}
+
+async function addExpense() {
+  const spender = document.getElementById('spender').value.trim();
+  const item = document.getElementById('item').value.trim();
+  const price = parseFloat(document.getElementById('price').value);
+  const qty = parseInt(document.getElementById('qty').value);
+
+  if (!spender || !item || isNaN(price) || isNaN(qty)) {
+    showMsg('Please fill in all fields correctly.', 'error'); return;
+  }
+
+  const r = await fetch('/api/expenses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ spender, item, price, quantity: qty })
+  });
+  const d = await r.json();
+  if (d.success) {
+    showMsg('Expense saved!', 'success');
+    document.getElementById('item').value = '';
+    document.getElementById('price').value = '';
+    document.getElementById('qty').value = '1';
+    load();
+  } else {
+    showMsg(d.error || 'Error saving expense.', 'error');
+  }
+}
+
+async function del(id) {
+  if (!confirm('Delete this expense?')) return;
+  await fetch('/api/expenses/' + id, { method: 'DELETE' });
+  load();
+}
+
+load();
+setInterval(load, 5000); // real-time refresh every 5s
+</script>
+
+</body>
+</html>
